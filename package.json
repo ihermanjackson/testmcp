@@ -1,0 +1,30 @@
+{
+  "name": "mcp-project",
+  "version": "1.0.0",
+  "description": "BrandMasters MCP server project",
+  "type": "module",
+  "bin": {
+    "mcp-amazon-sp-api": "dist/index.js"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "inspector": "npx -y @modelcontextprotocol/inspector node src/index.js"
+  },
+  "keywords": [
+    "mcp",
+    "amazon",
+    "advertising-api",
+    "amazon-sp-api"
+  ],
+  "author": "Herman Jackson",
+  "license": "ISC",
+  "packageManager": "pnpm@10.9.0",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.17.2",
+    "axios": "^1.11.0",
+    "crypto-js": "^4.2.0",
+    "dotenv": "^17.2.1",
+    "zod": "^4.0.17"
+  }
+}
