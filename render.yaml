@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: mcp-server
+    env: node
+    buildCommand: npm install
+    startCommand: node src/index.js
+    envVars:
+      - key: PORT
+        value: 10000
+      - key: SP_API_CLIENT_ID
+        sync: false
+      - key: SP_API_CLIENT_SECRET
+        sync: false
+      - key: SP_API_REFRESH_TOKEN
+        sync: false
+      - key: SP_API_AWS_ACCESS_KEY
+        sync: false
+      - key: SP_API_AWS_SECRET_KEY
+        sync: false
+      - key: SP_API_ROLE_ARN
+        sync: false
+      - key: SP_API_MARKETPLACE_ID
+        sync: false
+      - key: SP_API_REGION
+        value: na
+      - key: ADS_API_CLIENT_ID
+        sync: false
+      - key: ADS_API_CLIENT_SECRET
+        sync: false
+      - key: ADS_API_REFRESH_TOKEN
+        sync: false
+      - key: ADS_API_REGION
+        value: na

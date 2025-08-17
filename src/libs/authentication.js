@@ -1,43 +1,60 @@
 import axios from 'axios';
 import crypto from 'crypto-js'
+import qs from 'qs'
 
 // Create cache for the access token
-let accessTokenFromCache = {
-    token: null,
-    expiresAt: 0
-}
+let accessTokenCache = {
+    sp: { token: null, expiresAt: 0 },
+    ads: { token: null, expiresAt: 0 }
+};
 
-export async function getAccessToken() {
+let cachedProfileId = null;
 
-    // Check if we have a valid cached token
+
+export async function getAccessToken(apiType = 'sp') {
     const now = Date.now();
 
-    if (accessTokenFromCache.token && accessTokenFromCache.expiresAt > now) {
-        return accessTokenFromCache.token;
+    // Return cached token if still valid
+    if (accessTokenCache[apiType].token && accessTokenCache[apiType].expiresAt > now) {
+        return accessTokenCache[apiType].token;
     }
 
     try {
-        const response = await axios.post('https://api.amazon.com/auth/o2/token', {
+        let clientId, clientSecret, refreshToken;
+
+        if (apiType === 'sp') {
+            clientId = process.env.SP_API_CLIENT_ID;
+            clientSecret = process.env.SP_API_CLIENT_SECRET;
+            refreshToken = process.env.SP_API_REFRESH_TOKEN;
+        } else if (apiType === 'ads') {
+            clientId = process.env.ADS_API_CLIENT_ID;
+            clientSecret = process.env.ADS_API_CLIENT_SECRET;
+            refreshToken = process.env.ADS_API_REFRESH_TOKEN;
+        } else {
+            throw new Error('Unknown API type: ' + apiType);
+        }
+
+        const tokenUrl = 'https://api.amazon.com/auth/o2/token';
+        const data = qs.stringify({
             grant_type: 'refresh_token',
-            refresh_token: process.env.SP_API_REFRESH_TOKEN,
-            client_id: process.env.SP_API_CLIENT_ID,
-            client_secret: process.env.SP_API_CLIENT_SECRET
-        }, {
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded'
-            }
+            client_id: clientId,
+            client_secret: clientSecret,
+            refresh_token: refreshToken
         });
 
-        // Cache the token
-        accessTokenFromCache = {
+        const response = await axios.post(tokenUrl, data, {
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+        });
+
+        accessTokenCache[apiType] = {
             token: response.data.access_token,
-            expiresAt: now + (response.data.expires_in * 1000) - 60000
+            expiresAt: now + (response.data.expires_in * 1000) - 60000 // buffer 60s
         };
 
-        return accessTokenFromCache.token;
+        return accessTokenCache[apiType].token;
     } catch (error) {
         console.error('Error getting access token:', error.response?.data || error.message);
-        throw new Error('Failed to authenticate with Amazon SP-API');
+        throw new Error(`Failed to authenticate with Amazon ${apiType.toUpperCase()} API`);
     }
 }
 
@@ -148,6 +165,62 @@ export async function makeSpApiRequest(
     }
 }
 
+export async function makeAdsApiRequest(method, path, data = null, queryParams = {}) {
+    try {
+        const accessToken = await getAccessToken("ads"); // must be Ads API token
+        const region = process.env.ADS_API_REGION || 'na';
+        const url = getAdsBaseUrl(region) + path;
+        const profileId = await getProfileId ()
+
+        const response = await axios({
+            method,
+            url,
+            params: queryParams,
+            data: (method.toUpperCase() === 'GET') ? undefined : data,
+            headers: {
+                'Authorization': `Bearer ${accessToken}`,
+                'Content-Type': 'application/json',
+                'Amazon-Advertising-API-ClientId': process.env.ADS_API_CLIENT_ID,
+                'Amazon-Advertising-API-Scope': profileId
+            }
+        });
+
+        return response.data;
+    }
+    catch (error) {
+        console.error("Ads API request failed:", error.response?.data || error.message);
+        throw new Error(`Ads API request failed: ${error.message}`);
+    }
+}
+
+function getAdsBaseUrl (ADS_API_REGION) {
+    switch (ADS_API_REGION) {
+        case 'na':
+            return 'https://advertising-api.amazon.com';
+        default:
+            return `https://advertising-api-${ADS_API_REGION}.amazon.com`;
+
+    }
+}
+
+export async function getProfileId() {
+    if (cachedProfileId) return cachedProfileId;
+
+    const accessToken = await getAccessToken("ads");
+    const region = process.env.ADS_API_REGION || 'na';
+    const url = getAdsBaseUrl(region) + '/v2/profiles';
+
+    const response = await axios.get(url, {
+        headers: {
+            'Authorization': `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+            'Amazon-Advertising-API-ClientId': process.env.ADS_API_CLIENT_ID
+        }
+    });
+
+    cachedProfileId = response.data[0].profileId; // pick first profile
+    return cachedProfileId;
+}
 
 export function generateExperimentalAWSSignature(
     method,

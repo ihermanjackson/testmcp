@@ -12,10 +12,25 @@ import {fbaTools} from "./tools/sp-api/fba.js";
 import {productPricingTools} from "./tools/sp-api/product-pricing.js";
 import {listingsTools} from "./tools/sp-api/listings.js";
 import {apiDocs} from "./resources/sp-api/api-docs.js";
+import {adsApiDocs} from "./resources/ads-api/api-docs.js";
+import { adsAuthTools } from "./tools/ads-api/auth.js"
 
-// Create an MCP server for Amazon SP-API
+import {adsSponsoredBrandsTools} from "./tools/ads-api/adsSponsoredBrands.js";
+import {adsCampaignsTools} from "./tools/ads-api/campains.js";
+import {adsBudgetsTools} from "./tools/ads-api/adsBudgets.js";
+import {adsDSPTools} from "./tools/ads-api/adsDSP.js";
+import {adsAdGroupsTools} from "./tools/ads-api/adsGroups.js";
+import {adsKeywordsTools} from "./tools/ads-api/adsKeywords.js";
+import {adsNegativeKeywordsTools} from "./tools/ads-api/adsNegativeKeywords.js";
+import {adsPortfoliosTools} from "./tools/ads-api/adsPortfolios.js";
+import {adsProductAdsTools} from "./tools/ads-api/adsProductAds.js";
+import {adsReportsTools} from "./tools/ads-api/adsReports.js";
+import {adsSponsoredDisplayTools} from "./tools/ads-api/adsSponsoredDisplay.js";
+import {adsTargetsTools} from "./tools/ads-api/adsTargets.js";
+
+// Create an MCP server for Amazon SP-API & ADS-API
 const server = new McpServer({
-    name: "Amazon Selling Partner API",
+    name: "Amazon Selling Partner API & Advertising API",
     version: "1.0.0",
     description: "MCP Server for interacting with Amazon Selling Partner API"
 });
@@ -55,7 +70,29 @@ server.resource(
     }
 );
 
-// Register all tool modules
+server.resource(
+    "ads_api_docs",
+    new ResourceTemplate("amazon-ads-api://{category}", { list: undefined }),
+    async (uri, { category }) => {
+        if (!adsApiDocs[category]) {
+            return {
+                contents: [{
+                    uri: uri.href,
+                    text: `Documentation for category '${category}' not found. Available categories: ${Object.keys(apiDocs).join(', ')}`
+                }]
+            };
+        }
+
+        return {
+            contents: [{
+                uri: uri.href,
+                text: adsApiDocs[category]
+            }]
+        };
+    }
+);
+
+// Register SP-API tools modules
 registerToolsFromModule(authTools);
 registerToolsFromModule(catalogTools);
 registerToolsFromModule(inventoryTools);
@@ -69,5 +106,20 @@ registerToolsFromModule(fbaTools);
 registerToolsFromModule(productPricingTools);
 registerToolsFromModule(listingsTools);
 
+// Register ADS-API tools modules
+registerToolsFromModule(adsAuthTools);
+registerToolsFromModule(adsCampaignsTools);
+registerToolsFromModule(adsSponsoredBrandsTools);
+registerToolsFromModule(adsBudgetsTools);
+registerToolsFromModule(adsDSPTools);
+registerToolsFromModule(adsKeywordsTools);
+registerToolsFromModule(adsNegativeKeywordsTools);
+registerToolsFromModule(adsAdGroupsTools);
+
+registerToolsFromModule(adsPortfoliosTools);
+registerToolsFromModule(adsProductAdsTools);
+registerToolsFromModule(adsReportsTools);
+registerToolsFromModule(adsSponsoredDisplayTools);
+registerToolsFromModule(adsTargetsTools);
 
 export { server };
